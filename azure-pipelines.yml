@@ -1,0 +1,60 @@
+trigger: none
+pool: san-agent-october
+
+stages:
+- stage: build
+  displayName: Build Stage
+  jobs:
+  - job: build
+    displayName: Build 
+    steps:
+    - task: PowerShell@2
+      displayName: Install Dependency
+      inputs:
+        targetType: 'inline'
+        script: 'npm install'
+    
+    - task: PowerShell@2
+      displayName: Build Artifacts
+      inputs:
+        targetType: 'inline'
+        script: 'npm run build'
+      
+    - task: PublishBuildArtifacts@1
+      displayName: Publish Build Artifacts
+      inputs:
+        PathtoPublish: '$(Build.SourcesDirectory)/dist'
+        ArtifactName: 'nextops-fronted-artifacts'
+        publishLocation: 'Container'
+  
+- stage: deploy
+  displayName: Deploy Stage 
+  jobs:
+  - job: deploy
+    displayName: Deploy 
+    steps:
+    - task: DownloadBuildArtifacts@1
+      displayName: Download Artifacts
+      inputs:
+        buildType: 'current'
+        downloadType: 'single'
+        artifactName: 'nextops-fronted-artifacts'
+        downloadPath: '$(System.ArtifactsDirectory)'
+
+    - task: CopyFilesOverSSH@0
+      displayName: Copyfile Over VM
+      inputs:
+        sshEndpoint: 'application-pipeline-dev'
+        sourceFolder: '$(System.ArtifactsDirectory)'
+        contents: '**'
+        targetFolder: '/home/sandhya/nextops-fronted-artifacts'
+        readyTimeout: '20000'
+  
+    
+    - task: SSH@0
+      displayName: Deploy to VM
+      inputs:
+        sshEndpoint: 'application-pipeline-dev'
+        runOptions: 'inline'
+        inline: 'sudo cp -r /home/sandhya/nextops-fronted-artifacts/* /var/www/html'
+        readyTimeout: '20000'
